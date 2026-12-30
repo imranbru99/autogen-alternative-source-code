@@ -1,0 +1,10 @@
+{{define "page"}}{{template "apptop" .}}
+{{range .Turn}}<div class="wait"><div><h3 dir="auto">{{.title}}</h3><p>{{if .floor_choose}}You hold the chair. Who speaks next?{{else}}You have the floor. {{.floor_why}}.{{end}}</p></div><a class="btn" href="/app/meetings/{{.id}}">{{if .floor_choose}}Choose{{else}}Speak{{end}}</a></div>{{end}}
+{{range .Votes}}<div class="wait"><div><h3 dir="auto">{{.question}}</h3><p>A vote in <bdi>{{.title}}</bdi> waits for you.</p></div><a class="btn" href="/app/meetings/{{.meeting_id}}">Vote</a></div>{{end}}
+{{range .Held}}<div class="wait soft"><div><h3 dir="auto">{{.title}}</h3><p>{{if eq (.S "status") "paused"}}{{.halt}}{{else}}You decide who speaks next.{{end}}</p></div><a class="btn" href="/app/meetings/{{.id}}">Open</a></div>{{end}}
+{{if not .Any}}<div class="wait soft"><div><h3>Nobody has met here yet</h3><p>Take a question that a few people see differently, and give each view a seat.</p></div>{{if .C.Can "editor"}}<a class="btn" href="/app/new-meeting">Prepare a meeting</a>{{end}}</div>{{else if not (or .Turn .Votes .Held)}}<p class="note">Nothing waits for you.</p>{{end}}
+<div class="setup"><div><h2>Running now</h2>{{if .Live}}<ul class="mlist">{{range .Live}}{{template "mrow" .}}{{end}}</ul>{{else}}<p class="note">No meeting is running.</p>{{end}}
+{{if .Done}}<h2>Ended lately</h2><ul class="mlist">{{range .Done}}{{template "mrow" .}}{{end}}</ul>{{end}}</div>
+<div><h2>Your tasks from meetings</h2>{{if .Tasks}}<ul class="tl">{{range .Tasks}}<li><bdi>{{.quote}}</bdi><small>{{if .due}}By {{.due}}. {{end}}<a href="/app/meetings/{{.mid}}/turns/{{.turn_n}}">{{.title}}</a></small></li>{{end}}</ul>{{else}}<p class="note">No open task from an ended meeting has your seat on it.</p>{{end}}
+{{if not .Ready}}<h2>No language model is connected</h2><p>People and written lines can hold every kind of meeting. Seats that are played by a model wait until one is connected.{{if .C.Can "manager"}} <a href="/app/settings">Connect a model</a>{{end}}</p>{{end}}</div></div>
+{{template "append" .}}{{end}}

@@ -1,0 +1,33 @@
+{{define "face"}}<b class="f c{{.color}}{{if eq (.S "status") "left"}} left{{end}}" title="{{.name}}">{{initials (.S "name")}}</b>{{end}}
+{{define "faces"}}<div class="faces">{{range .}}{{template "face" .}}{{end}}</div>{{end}}
+{{define "st"}}<span class="st s-{{.}}">{{if eq . "setup"}}In preparation{{else if eq . "running"}}Running{{else if eq . "paused"}}Paused{{else}}Ended{{end}}</span>{{end}}
+{{define "how"}}{{if eq . "person"}}a person{{else if eq . "model"}}language model{{else}}written lines{{end}}{{end}}
+{{define "tabs"}}{{$m := .M}}<nav class="tabs" aria-label="Meeting">{{if ne ($m.S "status") "setup"}}<a href="/app/meetings/{{$m.id}}"{{if eq .Tab "room"}} class="on"{{end}}>Conversation</a><a href="/app/meetings/{{$m.id}}/minutes"{{if eq .Tab "minutes"}} class="on"{{end}}>Minutes</a>{{end}}<a href="/app/meetings/{{$m.id}}/setup"{{if eq .Tab "setup"}} class="on"{{end}}>Seats and rules</a><a href="/app/meetings/{{$m.id}}/rehearse"{{if eq .Tab "rehearse"}} class="on"{{end}}>Rehearsals</a>{{if gt .Family 1}}<a href="/app/meetings/{{$m.id}}/compare"{{if eq .Tab "compare"}} class="on"{{end}}>Compare</a>{{end}}{{if ne ($m.S "status") "setup"}}<a href="/app/meetings/{{$m.id}}/requests"{{if eq .Tab "requests"}} class="on"{{end}}>Model requests</a>{{end}}</nav>{{end}}
+{{define "seatopts"}}{{$x := .X}}{{range .Seats}}{{if eq (.S "status") "active"}}<option value="{{.id}}"{{if eq (.I "id") $x}} selected{{end}}>{{.name}}</option>{{end}}{{end}}{{end}}
+{{define "result"}}<ul class="res">{{$v := .}}{{range $i, $o := .opts}}{{$n := index $v.res $i}}<li{{if eq ($v.S "won") $o}} class="won"{{end}}><bdi>{{$o}}</bdi><span>{{$n}}</span><i style="--w:{{index $v.share $i}}%"></i></li>{{end}}</ul>{{if .won}}<p>Decided, {{.need_say}} was needed.</p>{{else}}<p>Not decided. {{title (.S "need_say")}} would have had to choose the same option.</p>{{end}}{{range .other}}<p class="dis"><b><bdi>{{.name}}</bdi></b> {{if eq (.S "said") "abstained"}}abstained{{else}}voted for <bdi>{{.said}}</bdi>{{end}}{{if .reason}}: <bdi>{{.reason}}</bdi>{{end}}</p>{{end}}{{end}}
+{{define "minutes"}}{{$x := .}}<p class="note">{{if $x.Began}}Began {{datetime $x.Began}}{{if $x.Ended}}, ended {{datetime $x.Ended}}{{end}} UTC. {{end}}{{$x.Said}} turn{{if ne $x.Said 1}}s{{end}}.</p><p><b>Question:</b> <bdi>{{$x.M.question}}</bdi></p>
+{{if eq ($x.M.S "status") "ended"}}<p class="out" dir="auto">{{$x.M.outcome}}</p>{{else}}<p class="halt">The meeting has not ended yet. This is what there is so far.</p>{{end}}
+{{if $x.Decisions}}<h2>Votes</h2>{{range $x.Decisions}}<div class="vote"><h3 dir="auto">{{.question}}</h3>{{template "result" .}}</div>{{end}}{{end}}
+{{if $x.Proposals}}<h2>Proposal on the table</h2><ul class="tl">{{range $x.Proposals}}{{template "mpoint" .}}{{end}}</ul>{{end}}
+{{if $x.Tasks}}<h2>Tasks</h2><ul class="tl">{{range $x.Tasks}}{{template "mpoint" .}}{{end}}</ul>{{end}}
+{{if $x.Open}}<h2>Open points</h2><ul class="tl">{{range $x.Open}}{{template "mpoint" .}}{{end}}</ul>{{end}}
+{{if $x.Objects}}<h2>Objections that stand</h2><ul class="tl">{{range $x.Objects}}{{template "mpoint" .}}{{end}}</ul>{{end}}
+<h2>At the table</h2><ul class="seats">{{range $x.People}}<li>{{template "face" .}}<span><bdi>{{.name}}</bdi><small>{{with .title}}{{.}}, {{end}}{{template "how" .kind}}{{if ne (.S "status") "active"}}, left early{{end}}</small></span></li>{{end}}</ul>{{end}}
+{{define "mpoint"}}<li>{{if and (eq (.S "kind") "task") .for_name}}<b><bdi>{{.for_name}}</bdi>:</b> {{end}}<bdi>{{.quote}}</bdi><small>#{{.n}}, <bdi>{{.name}}</bdi>, turn {{.turn_n}}{{if .due}}, by {{.due}}{{end}}{{if eq (.S "status") "closed"}}, closed: <bdi>{{.note}}</bdi>{{end}}</small></li>{{end}}
+{{define "mrow"}}<li><div><h3 dir="auto"><a href="/app/meetings/{{.id}}">{{.title}}</a></h3><p dir="auto">{{if eq (.S "status") "ended"}}{{trunc 170 (.S "outcome")}}{{else}}{{trunc 170 (.S "question")}}{{end}}</p></div>{{template "faces" .faces}}<div>{{template "st" (.S "status")}} <small>{{if eq (.S "status") "running"}}{{if .floor_name}}<bdi>{{.floor_name}}</bdi> has the floor{{else}}{{.floor_why}}{{end}}{{else if .said}}{{.said}} turn{{if ne .said 1}}s{{end}}{{end}}{{if .private}}, closed{{end}}</small></div></li>{{end}}
+{{define "extradocs"}}<h2>Read meetings</h2><pre>curl "{{.Base}}/api/v1/meetings" \
+  -H "Authorization: Bearer $API_KEY"
+
+curl "{{.Base}}/api/v1/meetings/1?after=0" \
+  -H "Authorization: Bearer $API_KEY"</pre><p>The second answer holds <code>participants</code>, <code>floor</code> with <code>floor_why</code>, up to 500 <code>turns</code> after the number you send, and the <code>board</code>. Private notes, written lines and side talks are never in it. <code>turn</code> is the number of the last turn.</p>
+<h2>Prepare a meeting</h2><pre>curl -X POST "{{.Base}}/api/v1/meetings" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "New printer", "question": "Do we rent or buy?",
+       "background": "We print about 3,000 pages a month.", "format": "decide"}'</pre><p><code>format</code> is <code>decide</code>, <code>review</code>, <code>plan</code>, <code>incident</code> or <code>own-</code> with the number of one of your formats. <code>"private": true</code> closes it to everybody without a seat. The answer is <code>201</code> with the <code>id</code>. The host fills the seats and begins the meeting in the browser.</p>
+<h2>Speak</h2><pre>curl -X POST "{{.Base}}/api/v1/meetings/MEETING_ID/turns" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"after": 12, "text": "Claim: Renting costs 40 dollars less a month.\n/calc 190 - 150"}'</pre><p>The person who made the key has to have the floor. <code>after</code> is the number of the last turn you have read. If the conversation has moved on, the answer is <code>409</code> with the present <code>turn</code>, and nothing is entered. Lines such as <code>Claim:</code>, <code>Objection to #3:</code>, <code>Open:</code>, <code>Proposal:</code>, <code>Agree:</code>, <code>Ask NAME:</code> and <code>Task for NAME by 2027-05-01:</code> go to the board.</p>
+<h2>Fetch the minutes</h2><pre>curl "{{.Base}}/api/v1/meetings/1/minutes" \
+  -H "Authorization: Bearer $API_KEY"</pre><p>The answer has the text as <code>markdown</code>.</p>{{end}}
